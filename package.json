@@ -13,7 +13,8 @@
     "dev:worker": "pnpm --filter @adengine/worker dev",
     "dev:web": "pnpm --filter @adengine/web dev",
     "typecheck": "pnpm -r typecheck",
-    "test": "vitest run"
+    "test": "vitest run",
+    "storage:prune": "tsx scripts/prune-storage.mts"
   },
   "devDependencies": {
     "@adengine/core": "workspace:*",

@@ -40,7 +40,7 @@ function DesignView({ design }: { design: ReturnType<typeof useResource<Design &
       <div className="flex min-h-full flex-col">
         <TopBar crumbs={[{ label: "Projects", href: "/" }]} />
         <main className="mx-auto w-full max-w-3xl px-4 py-8">
-          <EmptyState title="Design not found" action={<Link className="text-sm font-medium text-accent" href="/">Back to projects</Link>}>
+          <EmptyState level={1} title="Design not found" action={<Link className="text-sm font-medium text-accent" href="/">Back to projects</Link>}>
             It may have been deleted.
           </EmptyState>
         </main>
@@ -55,6 +55,7 @@ function DesignView({ design }: { design: ReturnType<typeof useResource<Design &
   return (
     <div className="flex h-full flex-col">
       <TopBar
+        heading
         crumbs={[
           { label: "Projects", href: "/" },
           { label: project.data?.name ?? "…", href: d ? `/projects/${d.projectId}` : undefined },
@@ -156,11 +157,11 @@ function DesignView({ design }: { design: ReturnType<typeof useResource<Design &
                     aria-pressed={selected === l.id}
                     onClick={() => setSelected(selected === l.id ? undefined : l.id)}
                     style={{ paddingLeft: 16 + l.depth * 16 }}
-                    className={`flex w-full items-center gap-2 py-1.5 pr-3 text-left text-sm ${selected === l.id ? "bg-indigo-50 text-indigo-900" : "hover:bg-zinc-50"} ${l.visible ? "" : "text-zinc-400"}`}
+                    className={`flex w-full items-center gap-2 py-1.5 pr-3 text-left text-sm ${selected === l.id ? "bg-indigo-50 text-indigo-900" : "hover:bg-zinc-50"} ${l.visible ? "" : "text-zinc-500"}`}
                   >
-                    <span className="w-10 shrink-0 text-[10px] font-medium uppercase tracking-wide text-zinc-400">{l.type}</span>
+                    <span className="w-10 shrink-0 text-[10px] font-medium uppercase tracking-wide text-zinc-600">{l.type}</span>
                     <span className="min-w-0 flex-1 truncate">{l.name}</span>
-                    {!l.visible && <span className="text-[10px] text-zinc-400">hidden</span>}
+                    {!l.visible && <span className="text-[10px] text-zinc-500">hidden</span>}
                     {l.role && <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">{l.role}</span>}
                   </button>
                 </li>

@@ -33,7 +33,7 @@ export default function VariationEditorPage() {
       <div className="flex min-h-full flex-col">
         <TopBar crumbs={[{ label: "Projects", href: "/" }]} />
         <main className="mx-auto w-full max-w-3xl px-4 py-8">
-          <EmptyState title="Variation not found" action={<Link className="text-sm font-medium text-accent" href="/">Back to projects</Link>}>
+          <EmptyState level={1} title="Variation not found" action={<Link className="text-sm font-medium text-accent" href="/">Back to projects</Link>}>
             It may have been deleted.
           </EmptyState>
         </main>
@@ -206,6 +206,7 @@ function Editor({ data, projectName, reload }: { data: EditData; projectName?: s
   return (
     <>
       <TopBar
+        heading
         crumbs={[
           { label: "Projects", href: "/" },
           { label: projectName ?? "…", href: `/projects/${data.campaign.projectId}` },
@@ -243,8 +244,17 @@ function Editor({ data, projectName, reload }: { data: EditData; projectName?: s
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1">
-        <aside aria-label="Layers panel" className="flex w-60 shrink-0 flex-col border-r border-zinc-200 bg-white">
+      <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-zinc-600 md:hidden">
+        <p>
+          The editor needs a larger screen. Open this ad on a tablet or computer to edit it, or{" "}
+          <Link href={`/campaigns/${data.campaign.id}`} className="font-medium text-accent">
+            go back to the campaign
+          </Link>
+          .
+        </p>
+      </div>
+      <div className="hidden min-h-0 flex-1 md:flex">
+        <aside aria-label="Layers panel" className="flex w-48 shrink-0 lg:w-60 flex-col border-r border-zinc-200 bg-white">
           <div className="border-b border-zinc-200 px-3 py-2">
             <p className="truncate text-xs text-zinc-500">
               {data.direction.name} · built from {design.name}
@@ -269,7 +279,7 @@ function Editor({ data, projectName, reload }: { data: EditData; projectName?: s
         </aside>
 
         <main className="preview-empty flex min-w-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 p-8">
+          <div className="min-h-0 flex-1 p-4 lg:p-8">
             <EditorCanvas
               doc={doc}
               selected={selected}
@@ -295,7 +305,7 @@ function Editor({ data, projectName, reload }: { data: EditData; projectName?: s
           </div>
         </main>
 
-        <aside aria-label="Edit panel" className="flex w-80 shrink-0 flex-col border-l border-zinc-200 bg-white">
+        <aside aria-label="Edit panel" className="flex w-64 shrink-0 lg:w-80 flex-col border-l border-zinc-200 bg-white">
           <div role="tablist" className="flex shrink-0 border-b border-zinc-200 px-2">
             {(
               [
@@ -310,7 +320,7 @@ function Editor({ data, projectName, reload }: { data: EditData; projectName?: s
                 type="button"
                 aria-selected={panel === p}
                 onClick={() => setPanel(p)}
-                className={`-mb-px border-b-2 px-3 py-2.5 text-sm font-medium ${panel === p ? "border-accent text-zinc-900" : "border-transparent text-zinc-500 hover:text-zinc-800"}`}
+                className={`-mb-px whitespace-nowrap border-b-2 px-2 py-2.5 text-sm font-medium lg:px-3 ${panel === p ? "border-accent text-zinc-900" : "border-transparent text-zinc-500 hover:text-zinc-800"}`}
               >
                 {label}
               </button>

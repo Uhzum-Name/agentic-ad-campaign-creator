@@ -5,6 +5,8 @@ import { getEngine } from "../../../server/engine";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// Figma imports run inside the request on Vercel (no worker) and can take several seconds.
+export const maxDuration = 60;
 
 /*
  * The MCP endpoint for external agents: https://<site>/api/mcp

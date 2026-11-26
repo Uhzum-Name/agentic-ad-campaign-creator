@@ -37,7 +37,7 @@ export function StatusBadge({ status }: { status: string }) {
 
 const BUTTONS = {
   primary: "bg-accent text-white hover:bg-accent-strong disabled:bg-zinc-300",
-  secondary: "border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50 disabled:text-zinc-400",
+  secondary: "border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50 disabled:text-zinc-500",
   ghost: "text-zinc-600 hover:bg-zinc-100 disabled:text-zinc-300",
   danger: "text-rose-700 hover:bg-rose-50 disabled:text-zinc-300",
 } as const;
@@ -59,7 +59,7 @@ export function Button({
 }
 
 export const inputClass =
-  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm placeholder:text-zinc-400 focus:border-accent focus:outline-2 focus:outline-accent/30";
+  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm placeholder:text-zinc-500 focus:border-accent focus:outline-2 focus:outline-accent/30";
 
 export function ErrorNote({ children }: { children: ReactNode }) {
   return (
@@ -69,10 +69,11 @@ export function ErrorNote({ children }: { children: ReactNode }) {
   );
 }
 
-export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+export function EmptyState({ title, children, action, level = 2 }: { title: string; children?: ReactNode; action?: ReactNode; level?: 1 | 2 }) {
+  const Heading = level === 1 ? "h1" : "h2";
   return (
     <div className="rounded-lg border border-dashed border-zinc-300 bg-white px-6 py-12 text-center">
-      <h2 className="text-base font-semibold text-zinc-900">{title}</h2>
+      <Heading className="text-base font-semibold text-zinc-900">{title}</Heading>
       {children && <p className="mx-auto mt-1 max-w-md text-sm text-zinc-600">{children}</p>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
@@ -88,7 +89,11 @@ export interface Crumb {
   href?: string;
 }
 
-export function TopBar({ crumbs, children }: { crumbs: Crumb[]; children?: ReactNode }) {
+/**
+ * The top bar. With `heading`, the current page's name (the last crumb) is the
+ * page's main heading, for pages that have no other title.
+ */
+export function TopBar({ crumbs, children, heading = false }: { crumbs: Crumb[]; children?: ReactNode; heading?: boolean }) {
   return (
     <header className="flex h-14 shrink-0 items-center gap-4 border-b border-zinc-200 bg-white px-4">
       <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
@@ -97,15 +102,21 @@ export function TopBar({ crumbs, children }: { crumbs: Crumb[]; children?: React
         </Link>
         {crumbs.map((c, i) => (
           <span key={i} className="flex min-w-0 items-center gap-2">
-            <span aria-hidden className="text-zinc-300">/</span>
+            <span aria-hidden className="text-zinc-400">/</span>
             {c.href ? (
               <Link href={c.href} className="truncate text-zinc-600 hover:text-zinc-900">
                 {c.label}
               </Link>
             ) : (
-              <span aria-current="page" className="truncate font-medium text-zinc-900">
-                {c.label}
-              </span>
+              heading && i === crumbs.length - 1 ? (
+                <h1 aria-current="page" className="truncate text-sm font-medium text-zinc-900">
+                  {c.label}
+                </h1>
+              ) : (
+                <span aria-current="page" className="truncate font-medium text-zinc-900">
+                  {c.label}
+                </span>
+              )
             )}
           </span>
         ))}

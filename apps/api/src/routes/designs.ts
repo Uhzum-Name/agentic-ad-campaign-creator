@@ -1,7 +1,7 @@
 import { AppError, SEMANTIC_ROLES } from "@adengine/core";
 import { campaigns, creativeDirections, designDocuments, variations } from "@adengine/db";
 import { findLayers, getLayer, listLayers, summarizeDesign } from "@adengine/design";
-import { MAX_FONT_BYTES, createDesign, deleteFont, getDesign, importFixture, listDesigns, listFixtures, listFonts, uploadFont } from "@adengine/engine";
+import { MAX_FONT_BYTES, createDesign, deleteDesignFiles, deleteFont, getDesign, importFixture, listDesigns, listFixtures, listFonts, uploadFont } from "@adengine/engine";
 import { parseFigmaUrl } from "@adengine/figma";
 import { asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -117,6 +117,7 @@ export function designRoutes(app: FastifyInstance, { db, storage, jobs }: AppDep
       throw new AppError("conflict", `This design is the source of ${used.n} variation${used.n === 1 ? "" : "s"} and cannot be deleted.`);
     }
     await db.delete(designDocuments).where(eq(designDocuments.id, req.params.id));
+    await deleteDesignFiles(storage, req.params.id);
     return reply.status(204).send();
   });
 

@@ -3,7 +3,7 @@ import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, normalize, sep } from "node:path";
 import { AppError, type Config } from "@adengine/core";
 import { type Db, storedObjects } from "@adengine/db";
-import { eq } from "drizzle-orm";
+import { eq, like, sql } from "drizzle-orm";
 
 /**
  * Object storage for design assets and rendered deliverables. The interface
@@ -29,6 +29,13 @@ export interface Storage {
   read(key: string): Promise<StoredObject>;
   exists(key: string): Promise<boolean>;
   delete(key: string): Promise<void>;
+  /** Deletes every object whose key starts with `prefix` (which must end with "/"). Returns how many. */
+  deletePrefix(prefix: string): Promise<number>;
+}
+
+function assertPrefix(prefix: string): void {
+  if (!prefix.endsWith("/")) throw new AppError("validation_error", "A storage prefix must end with /");
+  assertValidKey(prefix.slice(0, -1));
 }
 
 const KEY_PATTERN = /^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/;
@@ -103,6 +110,14 @@ export class LocalStorage implements Storage {
   async delete(key: string): Promise<void> {
     await rm(this.path(key), { force: true });
   }
+
+  async deletePrefix(prefix: string): Promise<number> {
+    assertPrefix(prefix);
+    const dir = this.path(prefix.slice(0, -1));
+    const existed = await stat(dir).then((s) => s.isDirectory()).catch(() => false);
+    await rm(dir, { recursive: true, force: true });
+    return existed ? 1 : 0;
+  }
 }
 
 export class PostgresStorage implements Storage {
@@ -142,6 +157,19 @@ export class PostgresStorage implements Storage {
   async delete(key: string): Promise<void> {
     assertValidKey(key);
     await this.db.delete(storedObjects).where(eq(storedObjects.key, key));
+  }
+
+  async deletePrefix(prefix: string): Promise<number> {
+    assertPrefix(prefix);
+    const escaped = prefix.replace(/[\\%_]/g, (c) => `\\${c}`);
+    const rows = await this.db.delete(storedObjects).where(like(storedObjects.key, `${escaped}%`)).returning({ key: storedObjects.key });
+    return rows.length;
+  }
+
+  /** Every stored key, for maintenance (finding orphaned objects). */
+  async listKeys(): Promise<string[]> {
+    const rows = await this.db.select({ key: storedObjects.key }).from(storedObjects).orderBy(sql`1`);
+    return rows.map((r) => r.key);
   }
 }
 

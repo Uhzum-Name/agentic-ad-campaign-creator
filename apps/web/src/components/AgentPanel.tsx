@@ -21,7 +21,7 @@ export function AgentPanel({
 }) {
   const [tab, setTab] = useState<Tab>("thread");
   return (
-    <aside aria-label="Agent" className="flex w-[380px] shrink-0 flex-col border-r border-zinc-200 bg-white">
+    <aside aria-label="Agent" className="order-last flex h-[75vh] w-full shrink-0 flex-col border-t border-zinc-200 bg-white md:order-none md:h-auto md:w-[320px] md:border-r md:border-t-0 lg:w-[380px]">
       <div role="tablist" aria-label="Agent panel" className="flex shrink-0 border-b border-zinc-200 px-2">
         {(
           [
@@ -149,7 +149,7 @@ function MessageItem({ message, onAnswered, onShowPlan }: { message: Message; on
       <div className="flex gap-2 text-xs text-zinc-600">
         <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-indigo-400" />
         <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{message.text}</span>
-        <time className="shrink-0 text-zinc-400" dateTime={message.createdAt}>
+        <time className="shrink-0 text-zinc-500" dateTime={message.createdAt}>
           {timeAgo(message.createdAt)}
         </time>
       </div>

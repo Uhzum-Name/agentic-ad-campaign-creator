@@ -100,8 +100,8 @@ export function FontManager({ projectId }: { projectId: string }) {
                     {WEIGHT_NAMES[f.weight] ?? f.weight}
                     {f.style === "italic" ? " Italic" : ""}
                   </span>
-                  <span className="text-zinc-400">{f.weight}</span>
-                  <button type="button" onClick={() => remove(f.id)} aria-label={`Remove ${family} ${f.weight}${f.style === "italic" ? " italic" : ""}`} className="rounded px-1.5 text-zinc-400 hover:bg-rose-50 hover:text-rose-700">
+                  <span className="text-zinc-500">{f.weight}</span>
+                  <button type="button" onClick={() => remove(f.id)} aria-label={`Remove ${family} ${f.weight}${f.style === "italic" ? " italic" : ""}`} className="rounded px-1.5 text-zinc-500 hover:bg-rose-50 hover:text-rose-700">
                     ×
                   </button>
                 </li>

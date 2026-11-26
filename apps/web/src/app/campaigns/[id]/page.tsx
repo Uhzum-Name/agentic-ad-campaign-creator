@@ -47,7 +47,7 @@ export default function CampaignWorkspacePage() {
       <div className="flex min-h-full flex-col">
         <TopBar crumbs={[{ label: "Projects", href: "/" }]} />
         <main className="mx-auto w-full max-w-3xl px-4 py-8">
-          <EmptyState title="Campaign not found" action={<Link className="text-sm font-medium text-accent" href="/">Back to projects</Link>}>
+          <EmptyState level={1} title="Campaign not found" action={<Link className="text-sm font-medium text-accent" href="/">Back to projects</Link>}>
             It may have been deleted.
           </EmptyState>
         </main>
@@ -61,6 +61,7 @@ export default function CampaignWorkspacePage() {
   return (
     <div className="flex h-full flex-col">
       <TopBar
+        heading
         crumbs={[
           { label: "Projects", href: "/" },
           { label: project.data?.name ?? "…", href: campaign ? `/projects/${campaign.projectId}` : undefined },
@@ -91,9 +92,10 @@ export default function CampaignWorkspacePage() {
         )}
       </TopBar>
 
-      <div className="flex min-h-0 flex-1">
+      {/* Phones: the grid first, then the agent panel, in one scrolling column. */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         {campaign && <AgentPanel campaignId={campaign.id} brief={workspace.data!.brief} onBriefSaved={workspace.refresh} onShowPlan={showPlan} />}
-        <main className="min-w-0 flex-1 overflow-y-auto p-4">
+        <main className="min-w-0 p-4 md:flex-1 md:overflow-y-auto">
           {statusError && <ErrorNote>{statusError}</ErrorNote>}
           {workspace.error && !workspace.data && <ErrorNote>{workspace.error.message}</ErrorNote>}
           {workspace.error && workspace.data && <ErrorNote>Live updates are paused: {workspace.error.message}</ErrorNote>}

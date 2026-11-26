@@ -381,3 +381,54 @@ describe("editing a variation", () => {
     expect(asked.body.data.variationId).toBe(id);
   });
 });
+
+describe("stored files follow their owners", () => {
+  const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const assetStatus = async (key: string) => (await app.inject({ method: "GET", url: `/v1/assets/${key}` })).statusCode;
+
+  it("deletes a design's files with the design, and a project's files with the project", async () => {
+    const project = await tool("create_project", { name: "Cleanup" });
+    const keep = await tool("add_sample_design", { projectId: project.id, fixture: "trail-shoe-300x250" });
+    const drop = await tool("add_sample_design", { projectId: project.id, fixture: "coffee-728x90" });
+    const image = await tool("upload_image", { projectId: project.id, name: "a.png", base64: PNG });
+    const keepKey = `designs/${keep.id}/shoe.svg`;
+    const dropKey = `designs/${drop.id}/cup.svg`;
+    expect(await assetStatus(dropKey)).toBe(200);
+
+    expect((await rest("DELETE", `/designs/${drop.id}`)).status).toBe(204);
+    expect(await assetStatus(dropKey)).toBe(404);
+    expect(await assetStatus(keepKey)).toBe(200);
+
+    expect((await rest("DELETE", `/projects/${project.id}`)).status).toBe(204);
+    expect(await assetStatus(keepKey)).toBe(404);
+    expect(await assetStatus(image.assetKey)).toBe(404);
+  });
+
+  it("refuses a directly supplied design that uses another project's images", async () => {
+    const a = await tool("create_project", { name: "A" });
+    const b = await tool("create_project", { name: "B" });
+    const image = await tool("upload_image", { projectId: a.id, name: "a.png", base64: PNG });
+    const document = { schemaVersion: 1, width: 10, height: 10, layers: [{ id: "i", type: "image", name: "i", x: 0, y: 0, width: 10, height: 10, assetKey: image.assetKey }] };
+    const res = await rest("POST", `/projects/${b.id}/designs`, { name: "x", document });
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toMatch(/not in this project/);
+    expect((await rest("POST", `/projects/${a.id}/designs`, { name: "x", document })).status).toBe(201);
+  });
+
+  it("finds and prunes orphaned files", async () => {
+    const { pruneOrphanedFiles } = await import("@adengine/engine");
+    const storage = new PostgresStorage(handle.db);
+    await storage.put("designs/dsn_gone/old.png", Buffer.from("x"));
+    await storage.put("projects/prj_gone/images/img_x.png", Buffer.from("x"));
+    const dry = await pruneOrphanedFiles({ db: handle.db, storage }, { dryRun: true });
+    expect(dry.orphaned).toEqual(expect.arrayContaining(["designs/dsn_gone/old.png", "projects/prj_gone/images/img_x.png"]));
+    expect(await storage.exists("designs/dsn_gone/old.png")).toBe(true);
+    const done = await pruneOrphanedFiles({ db: handle.db, storage });
+    expect(done.deleted).toBe(dry.orphaned.length);
+    expect(await storage.exists("designs/dsn_gone/old.png")).toBe(false);
+    // Files still in use are untouched.
+    const project = await tool("create_project", { name: "Live" });
+    const d = await tool("add_sample_design", { projectId: project.id, fixture: "trail-shoe-300x250" });
+    expect((await pruneOrphanedFiles({ db: handle.db, storage }, { dryRun: true })).orphaned).not.toContain(`designs/${d.id}/shoe.svg`);
+  });
+});

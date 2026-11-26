@@ -2,6 +2,7 @@ import { AppError, CreateProjectInput, UpdateProjectInput } from "@adengine/core
 import { type Db, projects } from "@adengine/db";
 import { desc, eq, isNull, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { deleteProjectAndFiles } from "@adengine/engine";
 import { type AppDeps, parse } from "../app.ts";
 
 export async function requireProject(db: Db, id: string) {
@@ -10,7 +11,7 @@ export async function requireProject(db: Db, id: string) {
   return row;
 }
 
-export function projectRoutes(app: FastifyInstance, { db }: AppDeps): void {
+export function projectRoutes(app: FastifyInstance, { db, storage }: AppDeps): void {
   app.post("/projects", async (req, reply) => {
     const input = parse(CreateProjectInput, req.body);
     const [row] = await db.insert(projects).values(input).returning();
@@ -50,8 +51,7 @@ export function projectRoutes(app: FastifyInstance, { db }: AppDeps): void {
   });
 
   app.delete<{ Params: { id: string } }>("/projects/:id", async (req, reply) => {
-    await requireProject(db, req.params.id);
-    await db.delete(projects).where(eq(projects.id, req.params.id));
+    await deleteProjectAndFiles({ db, storage }, req.params.id);
     return reply.status(204).send();
   });
 }

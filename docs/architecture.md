@@ -297,9 +297,17 @@ process; jobs run inline there. A worker host is needed before rendering and
 export work (milestone 9). Set `FIGMA_TOKEN` in the host's environment
 variables to enable Figma import.
 
+Deleting a project or a design deletes its stored files too. Files orphaned
+before that (or by a failure mid-delete) can be listed and removed with
+`pnpm storage:prune` (add `--yes` to delete).
+
 ## Known limitations
 
-- No user accounts; a single optional shared API key.
+- No user accounts; a single optional shared API key. The web app does not send
+  that key, so setting `API_KEY` locks the browser out as well as strangers; it
+  is only usable for API- and MCP-only deployments until sign-in exists.
+- Request bodies on Vercel are limited to about 4.5 MB, so uploads are capped at
+  4 MB (fonts, images) and agent image uploads, which are base64, at about 3 MB.
 - No S3 driver.
 - Fonts are matched to designs by family name only; a font file whose internal name differs from the name in Figma must be uploaded with a family override (API `?family=`), which the UI does not offer yet.
 - A text layer's styled ranges are dropped when its text is replaced.

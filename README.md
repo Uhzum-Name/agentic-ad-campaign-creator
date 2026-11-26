@@ -32,6 +32,12 @@ pnpm dev:worker       # background job processor (separate terminal)
 `pnpm dev:api` runs the API as a standalone server on :4000; set `API_URL` for
 the web app to use it.
 
+## Maintenance
+
+```bash
+pnpm storage:prune          # list stored files nothing refers to; add --yes to delete them
+```
+
 ## Connect an agent
 
 The MCP endpoint is `<site>/api/mcp` (locally `http://localhost:3000/api/mcp`).

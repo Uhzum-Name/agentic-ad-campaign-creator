@@ -261,7 +261,7 @@ export function createMcpServer(call: ApiCaller): McpServer {
     "upload_image",
     {
       title: "Upload image",
-      description: "Adds an image (PNG, JPEG, GIF, WebP or SVG, up to 4 MB) to the project's library, base64-encoded. Its assetKey can then be used in replace_image.",
+      description: "Adds an image (PNG, JPEG, GIF, WebP or SVG) to the project's library, base64-encoded. Keep files under 3 MB: hosted deployments limit request size, and base64 adds a third. Its assetKey can then be used in replace_image.",
       inputSchema: { projectId: id("Project", "prj"), name: z.string().max(200).optional(), base64: z.string().min(1) },
     },
     (a) => call("POST", `/projects/${a.projectId}/images/base64`, { name: a.name, data: a.base64 }),

@@ -78,8 +78,8 @@ export function ImageLibrary({ projectId }: { projectId: string }) {
               <span className="min-w-0 flex-1 truncate text-xs" title={img.name}>
                 {img.name}
               </span>
-              {img.width && img.height && <span className="shrink-0 text-[10px] text-zinc-400">{img.width}×{img.height}</span>}
-              <button type="button" onClick={() => remove(img.id)} aria-label={`Remove ${img.name}`} className="rounded px-1 text-zinc-400 hover:bg-rose-50 hover:text-rose-700">
+              {img.width && img.height && <span className="shrink-0 text-[10px] text-zinc-500">{img.width}×{img.height}</span>}
+              <button type="button" onClick={() => remove(img.id)} aria-label={`Remove ${img.name}`} className="rounded px-1 text-zinc-500 hover:bg-rose-50 hover:text-rose-700">
                 ×
               </button>
             </div>

@@ -33,3 +33,17 @@ describe("LocalStorage", () => {
     }
   });
 });
+
+describe("LocalStorage.deletePrefix", () => {
+  it("deletes everything under a prefix and nothing else", async () => {
+    await storage.put("designs/d1/a.png", Buffer.from("a"));
+    await storage.put("designs/d1/sub/b.png", Buffer.from("b"));
+    await storage.put("designs/d10/c.png", Buffer.from("c"));
+    await storage.deletePrefix("designs/d1/");
+    expect(await storage.exists("designs/d1/a.png")).toBe(false);
+    expect(await storage.exists("designs/d1/sub/b.png")).toBe(false);
+    expect(await storage.exists("designs/d10/c.png")).toBe(true);
+    await expect(storage.deletePrefix("designs/d10")).rejects.toMatchObject({ code: "validation_error" });
+    await expect(storage.deletePrefix("../")).rejects.toMatchObject({ code: "validation_error" });
+  });
+});

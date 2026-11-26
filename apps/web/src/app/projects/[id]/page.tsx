@@ -26,7 +26,7 @@ export default function ProjectPage() {
       <div className="flex min-h-full flex-col">
         <TopBar crumbs={[{ label: "Projects", href: "/" }]} />
         <main className="mx-auto w-full max-w-3xl px-4 py-8">
-          <EmptyState title="Project not found" action={<Link className="text-sm font-medium text-accent" href="/">Back to projects</Link>}>
+          <EmptyState level={1} title="Project not found" action={<Link className="text-sm font-medium text-accent" href="/">Back to projects</Link>}>
             It may have been deleted.
           </EmptyState>
         </main>

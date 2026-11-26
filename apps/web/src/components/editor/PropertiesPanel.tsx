@@ -69,7 +69,7 @@ export function PropertiesPanel({
         <section className="space-y-2">
           <h3 className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Text</h3>
           <TextField label="Text content" multiline value={layer.text} onCommit={(text) => apply([{ op: "set_text", target, text }])} />
-          <p className="text-[10px] text-zinc-400">Applies when you click away · Cmd/Ctrl+Enter</p>
+          <p className="text-[10px] text-zinc-500">Applies when you click away · Cmd/Ctrl+Enter</p>
           <Row label="Font">
             <TextField label="Font family" list="editor-fonts" value={layer.style.fontFamily} onCommit={(fontFamily) => fontFamily.trim() && apply([{ op: "set_text_style", target, style: { fontFamily: fontFamily.trim() } }])} />
             <datalist id="editor-fonts">
@@ -182,7 +182,7 @@ export function PropertiesPanel({
             <NumberField label="Height" min={1} value={layer.height} onCommit={(v) => geometry("height", v)} />
           </Row>
         </div>
-        <p className="text-[10px] text-zinc-400">Relative to {info.parentId ? "its group" : "the canvas"}. Drag on the canvas, or use arrow keys (Shift for 10px).</p>
+        <p className="text-[10px] text-zinc-500">Relative to {info.parentId ? "its group" : "the canvas"}. Drag on the canvas, or use arrow keys (Shift for 10px).</p>
         <Row label="Opacity">
           <span className="flex items-center gap-2">
             <input

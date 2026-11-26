@@ -5,6 +5,7 @@ import { FigmaClient, type FetchLike, convertFigmaFrame } from "@adengine/figma"
 import type { Storage } from "@adengine/storage";
 import { desc, eq } from "drizzle-orm";
 import { FIXTURES } from "./fixtures.ts";
+import { foreignAssetKeys } from "./images.ts";
 
 /* Design ingestion: every way a design document enters a project. */
 
@@ -56,7 +57,10 @@ async function insertDesign(
 /** Stores a document supplied directly (by an agent or another tool). */
 export async function createDesign({ db }: DesignDeps, input: { projectId: string; name: string; document: unknown }): Promise<DesignRow> {
   await requireProject(db, input.projectId);
-  return insertDesign(db, { projectId: input.projectId, name: input.name, source: { kind: "manual" }, document: validateDocument(input.document) });
+  const document = validateDocument(input.document);
+  const foreign = await foreignAssetKeys(db, input.projectId, summarizeDesign(document).images.map((i) => i.assetKey));
+  if (foreign.length) throw new AppError("validation_error", `The design uses images that are not in this project: ${[...new Set(foreign)].join(", ")}. Upload them to the project first.`);
+  return insertDesign(db, { projectId: input.projectId, name: input.name, source: { kind: "manual" }, document });
 }
 
 export function listFixtures() {

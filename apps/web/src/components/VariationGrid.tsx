@@ -74,7 +74,7 @@ export function VariationGrid({ workspace, onChange }: { workspace: Workspace; o
               onClick={() => setFilter(f.id)}
               className={`rounded px-2.5 py-1 text-xs font-medium ${filter === f.id ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100"}`}
             >
-              {f.label} <span className="tabular-nums opacity-70">{all.filter(f.match).length}</span>
+              {f.label} <span className={`tabular-nums ${filter === f.id ? "text-zinc-300" : "text-zinc-500"}`}>{all.filter(f.match).length}</span>
             </button>
           ))}
         </div>
