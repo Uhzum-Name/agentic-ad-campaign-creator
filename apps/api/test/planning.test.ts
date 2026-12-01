@@ -432,3 +432,91 @@ describe("stored files follow their owners", () => {
     expect((await pruneOrphanedFiles({ db: handle.db, storage }, { dryRun: true })).orphaned).not.toContain(`designs/${d.id}/shoe.svg`);
   });
 });
+
+describe("animation over MCP", () => {
+  async function setup() {
+    const project = await tool("create_project", { name: "Animation" });
+    const shoe = await tool("add_sample_design", { projectId: project.id, fixture: "trail-shoe-300x250" });
+    const coffee = await tool("add_sample_design", { projectId: project.id, fixture: "coffee-728x90" });
+    const campaign = await tool("create_campaign", { projectId: project.id, name: "C" });
+    const [d1, d2] = await tool("generate_creative_directions", { campaignId: campaign.id, directions: [
+      { name: "Shoe", concept: "c", messagingAngle: "m", sourceDesignId: shoe.id },
+      { name: "Coffee", concept: "c", messagingAngle: "m", sourceDesignId: coffee.id },
+    ] });
+    const a = await tool("generate_variations", { directionId: d1.id, variations: [{ name: "Shoe A", rationale: "r", changes: [{ op: "set_text", target: { role: "headline" }, text: "Grip." }] }, { name: "Shoe B", rationale: "r", changes: [{ op: "set_text", target: { role: "headline" }, text: "Hold." }] }] });
+    const b = await tool("generate_variations", { directionId: d2.id, variations: [{ name: "Coffee A", rationale: "r", changes: [{ op: "set_text", target: { role: "headline" }, text: "Fresh." }] }] });
+    return { project, campaign, shoe: a.variations.map((v: { id: string }) => v.id), coffee: b.variations[0].id as string };
+  }
+
+  // "Fade in the headline, move the product image upward, and bring in the CTA after the headline."
+  const instruction = {
+    clips: [
+      { id: "headline", target: { role: "headline" }, effect: { type: "fade_in" }, start: 0, duration: 600 },
+      { id: "product", target: { role: "product" }, effect: { type: "move", from: { x: 0, y: 30 }, to: { x: 0, y: 0 } }, start: 0, duration: 800, easing: "ease-in-out" },
+      { id: "cta", target: { role: "cta" }, effect: { type: "slide_in", from: "bottom", distance: 20 }, after: { clip: "headline", gap: 100 }, duration: 400, easing: "back-out" },
+    ],
+  };
+
+  it("animates several variations with one shared animation, reports per-variation timelines, and updates them together", async () => {
+    const { project, campaign, shoe, coffee } = await setup();
+    const res = await tool("animate_elements", { variationIds: [...shoe, coffee], name: "Intro", animation: instruction });
+    expect(res.animationId).toMatch(/^anm_/);
+    expect(res.results[0]).toMatchObject({ name: "Shoe A", warnings: [], totalDuration: 1100 });
+    expect(res.results[0].timeline).toEqual([
+      "0.00s–0.60s  Headline: Fade in (ease-out)",
+      "0.00s–0.80s  Product: Move (ease-in-out)",
+      "0.70s–1.10s  CTA: Slide in (back-out)",
+      "Plays 1 time, 1.10s each; 1.10s in total.",
+    ]);
+    // The coffee ad has a product and a CTA too, so it animates the same way.
+    expect(res.results[2]).toMatchObject({ name: "Coffee A", warnings: [] });
+
+    const ws = (await rest("GET", `/campaigns/${campaign.id}/workspace`)).body.data;
+    expect(Object.keys(ws.animations)).toEqual([res.animationId]);
+    expect(ws.directions.flatMap((d: { variations: { animationSpecId: string }[] }) => d.variations.map((v) => v.animationSpecId))).toEqual([res.animationId, res.animationId, res.animationId]);
+
+    // Changing the shared animation changes every variation using it.
+    const before = await tool("get_animation", { animationId: res.animationId });
+    const updated = await tool("update_animation", { animationId: res.animationId, baseRevision: before.revision, animation: { ...instruction, plays: 2, holdBetweenPlays: 1000 } });
+    expect(updated.animation.revision).toBe(2);
+    expect(updated.results).toHaveLength(3);
+    expect(updated.results[0].timeline.at(-1)).toBe("Plays 2 times, 2.10s each; 4.20s in total.");
+    const stale = await tool("update_animation", { animationId: res.animationId, baseRevision: 1, animation: instruction });
+    expect(stale).toMatchObject({ isError: true, error: { code: "conflict" } });
+
+    const preview = await tool("preview_creative", { variationId: shoe[1] });
+    expect(preview).toMatchObject({ animation: { id: res.animationId, name: "Intro", revision: 2 }, totalDuration: 4200 });
+
+    // Remove from one variation; the animation stays for the others.
+    await tool("remove_animation", { variationIds: [shoe[1]] });
+    expect(await tool("preview_creative", { variationId: shoe[1] })).toMatchObject({ animation: null });
+    const listed = (await rest("GET", `/projects/${project.id}/animations`)).body.data;
+    expect(listed).toEqual([expect.objectContaining({ id: res.animationId, usageCount: 2 })]);
+
+    // Re-apply.
+    const again = await tool("apply_animation", { animationId: res.animationId, variationIds: [shoe[1]] });
+    expect(again.results[0].variationId).toBe(shoe[1]);
+  });
+
+  it("warns about elements a variation lacks, and rejects invalid animations", async () => {
+    const { shoe, coffee } = await setup();
+    const res = await tool("animate_elements", { variationIds: [shoe[0], coffee], animation: { clips: [{ id: "offer", target: { role: "offer" }, effect: { type: "pop" }, duration: 400 }, { id: "logo", target: { role: "logo" }, effect: { type: "fade_in" }, duration: 400 }] } });
+    expect(res.results[0].warnings).toEqual(['Clip "offer" was skipped: this design has no layer with the role "offer".']);
+    expect(res.results[1].warnings).toEqual([]); // the coffee ad has an offer
+
+    const cycle = await tool("animate_elements", { variationIds: [shoe[0]], animation: { clips: [
+      { id: "a", target: { role: "cta" }, effect: { type: "fade_in" }, duration: 100, after: { clip: "b" } },
+      { id: "b", target: { role: "cta" }, effect: { type: "fade_in" }, duration: 100, after: { clip: "a" } },
+    ] } });
+    expect(cycle).toMatchObject({ isError: true, error: { code: "validation_error" } });
+    const badEffect = await tool("animate_elements", { variationIds: [shoe[0]], animation: { clips: [{ id: "a", target: { role: "cta" }, effect: { type: "explode" }, duration: 100 }] } });
+    expect(badEffect).toMatchObject({ isError: true });
+    const other = await tool("create_project", { name: "Elsewhere" });
+    const d = await tool("add_sample_design", { projectId: other.id, fixture: "trail-shoe-300x250" });
+    const c = await tool("create_campaign", { projectId: other.id, name: "C" });
+    const [dir] = await tool("generate_creative_directions", { campaignId: c.id, directions: [{ name: "D", concept: "c", messagingAngle: "m", sourceDesignId: d.id }] });
+    const v = await tool("generate_variations", { directionId: dir.id, variations: [{ rationale: "r", changes: [{ op: "set_text", target: { role: "headline" }, text: "x" }] }] });
+    const mixed = await tool("animate_elements", { variationIds: [shoe[0], v.variations[0].id], animation: instruction });
+    expect(mixed).toMatchObject({ isError: true, error: { message: "All variations must be in the same project" } });
+  });
+});

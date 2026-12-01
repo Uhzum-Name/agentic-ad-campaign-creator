@@ -112,7 +112,7 @@ export function VariationGrid({ workspace, onChange }: { workspace: Workspace; o
       )}
 
       {workspace.directions.map((direction) => (
-        <DirectionSection key={direction.id} direction={direction} designs={workspace.designs} projectDesigns={projectDesigns.data ?? []} visible={direction.variations.filter(activeFilter.match)} filtered={filter !== "all"} density={density} act={act} selected={liveSelected} onSelect={toggle} nameById={nameById} />
+        <DirectionSection key={direction.id} direction={direction} designs={workspace.designs} animations={workspace.animations} projectDesigns={projectDesigns.data ?? []} visible={direction.variations.filter(activeFilter.match)} filtered={filter !== "all"} density={density} act={act} selected={liveSelected} onSelect={toggle} nameById={nameById} />
       ))}
 
       <div className="max-w-xl border-t border-zinc-200 pt-4">
@@ -125,6 +125,7 @@ export function VariationGrid({ workspace, onChange }: { workspace: Workspace; o
 function DirectionSection({
   direction,
   designs,
+  animations,
   projectDesigns,
   visible,
   filtered,
@@ -136,6 +137,7 @@ function DirectionSection({
 }: {
   direction: Direction;
   designs: Workspace["designs"];
+  animations: Workspace["animations"];
   projectDesigns: Design[];
   visible: Variation[];
   filtered: boolean;
@@ -226,6 +228,7 @@ function DirectionSection({
                 <VariationCard
                   variation={v}
                   design={v.sourceDesignId ? designs[v.sourceDesignId] : undefined}
+                  animation={v.animationSpecId ? animations[v.animationSpecId] : undefined}
                   parentName={v.parentVariationId ? nameById.get(v.parentVariationId) : undefined}
                   compact={density === "compact"}
                   selected={selected.includes(v.id)}

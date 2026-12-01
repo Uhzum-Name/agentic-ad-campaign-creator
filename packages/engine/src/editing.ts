@@ -2,6 +2,7 @@ import { AppError, DesignDocument, EditVariationInput, type VariationChange } fr
 import {
   type Db,
   agentMessages,
+  animationSpecs,
   campaigns,
   creativeDirections,
   designDocuments,
@@ -45,8 +46,10 @@ export async function getVariationForEditing(db: Db, variationId: string) {
       .where(eq(variationRevisions.variationId, variationId))
       .orderBy(desc(variationRevisions.revision)),
   ]);
+  const [animation] = variation.animationSpecId ? await db.select().from(animationSpecs).where(eq(animationSpecs.id, variation.animationSpecId)) : [];
   return {
     variation: { ...variation, formats },
+    animation: animation ?? null,
     design,
     direction: { id: direction.id, name: direction.name, varyElements: direction.varyElements },
     campaign: { id: campaign.id, name: campaign.name, projectId: campaign.projectId },

@@ -137,11 +137,11 @@ Tools today: `list_projects`, `create_project`, `get_project`, `update_project`,
 `analyze_brief`, `ask_clarifying_questions`, `get_pending_input`, `post_update`,
 `generate_creative_plan`, `approve_creative_plan`, `generate_creative_directions`,
 `generate_variations`, `list_variations`, `compare_variations`, `get_variation`,
-`edit_creative_element`, `upload_image`,
+`edit_creative_element`, `upload_image`, `animate_elements`, `update_animation`,
+`apply_animation`, `get_animation`, `remove_animation`, `preview_creative`,
 `import_figma_design`,
 `add_sample_design`, `inspect_design`, `list_design_layers`, `get_job_status`,
-`cancel_job`. Animation, resizing, export and recipe tools are added with their
-milestones.
+`cancel_job`. Resizing, export and recipe tools are added with their milestones.
 
 Planning (`packages/engine/src/planning.ts`, schemas in `packages/core/src/planning.ts`):
 
@@ -214,6 +214,34 @@ creates a new revision; history is never rewritten. The person's edits are
 reported to the agent through pending input (type `edit`), and messages about
 one ad carry its `variationId`.
 
+### Animation
+
+An animation (`packages/core/src/animation.ts`) is a list of **clips**: an
+effect (fade, slide, scale, pop, pulse, rotate, move, or custom keyframes) on
+one layer, targeted by role or id, with a start time or "after another clip
+plus a gap", a duration and an easing. Several targets with a stagger expand
+into sequenced clips. The whole animation can play up to 10 times with a hold
+between plays (IAB guidance — 30 s, 3 plays — produces warnings, not errors).
+
+The agent translates an instruction into clips; it does not write animation
+code. `compileAnimation` (`packages/design/src/animation.ts`) resolves times
+and turns clips into one keyframe track per layer and property (`opacity`,
+`left`, `top`, `scale`, `rotate`), as CSS values relative to the layer's
+resting place, holding values before and after each clip so elements are
+hidden or offset until their clip starts. It is pure and deterministic.
+`createAnimationPlayer` plays the tracks with the browser's Web Animations API;
+it is self-contained so exported HTML5 can embed it, starts paused on the
+final (resting) frame, and can seek to any millisecond, which frame capture
+will use. Clips whose target a design lacks are skipped with a warning, so one
+animation can serve many variations.
+
+Animations are stored per project (`animation_specs`, with a revision for
+conflict-safe updates) and assigned to variations (`variations.animation_spec_id`).
+Updating one changes every variation using it; the editor offers saving a copy
+for one ad. Agents get the resolved timeline in words (`describeAnimation`),
+since they cannot watch it. Tools: `animate_elements`, `update_animation`,
+`apply_animation`, `get_animation`, `remove_animation`, `preview_creative`.
+
 Images: a per-project library (`project_images`) of PNG, JPEG, GIF, WebP and SVG
 files up to 4 MB, with format and pixel size read from the file. A variation
 may only use library images or images already in the project's designs.
@@ -282,7 +310,7 @@ policy, because imported SVG is untrusted.
 | Decision | Reason |
 |---|---|
 | TypeScript monorepo | One language and shared schemas across engine, API, MCP and UI |
-| No GSAP | Its license restricts use in products that let users create animations without code; we will compile our own keyframe spec to the Web Animations API |
+| No GSAP | Its license restricts use in products that let users create animations without code; our own clip spec compiles to the Web Animations API |
 | Postgres queue, not Redis | One less service; swappable |
 | One DOM renderer for preview, editor, HTML5 export and capture | Preview and export cannot drift |
 | MCP-first agent, no server-side LLM | No per-token cost to operate; the user's own Claude is the agent |

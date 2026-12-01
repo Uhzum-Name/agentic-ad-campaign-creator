@@ -1,7 +1,7 @@
 "use client";
 
 import type { DesignDocument } from "@adengine/core/design";
-import { type LayerInfo, listLayers } from "@adengine/design";
+import { type AnimationPlayer, type CompiledAnimation, type LayerInfo, listLayers } from "@adengine/design";
 import { type PointerEvent, useMemo, useRef, useState } from "react";
 import { DesignPreview } from "../DesignPreview";
 
@@ -16,6 +16,8 @@ export function EditorCanvas({
   onSelect,
   onMove,
   onOverflow,
+  animation,
+  onPlayer,
 }: {
   doc: DesignDocument;
   selected?: string;
@@ -23,6 +25,9 @@ export function EditorCanvas({
   /** Called once when a drag ends, with the distance moved in design pixels. */
   onMove: (id: string, dx: number, dy: number) => void;
   onOverflow: (names: string[]) => void;
+  /** When set, the canvas plays this animation (and editing by dragging is off). */
+  animation?: CompiledAnimation | null;
+  onPlayer?: (player: AnimationPlayer | null) => void;
 }) {
   const overlay = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ id: string; startX: number; startY: number; dx: number; dy: number } | null>(null);
@@ -64,7 +69,7 @@ export function EditorCanvas({
     }
   }
   function move(e: PointerEvent) {
-    if (!drag) return;
+    if (!drag || animation) return;
     const p = toDesign(e);
     setDrag({ ...drag, dx: p.x - drag.startX, dy: p.y - drag.startY });
   }
@@ -79,7 +84,7 @@ export function EditorCanvas({
   const box = sel && { x: sel.absoluteX + (drag?.id === sel.id ? drag.dx : 0), y: sel.absoluteY + (drag?.id === sel.id ? drag.dy : 0), w: sel.width, h: sel.height };
 
   return (
-    <DesignPreview document={doc} maxScale={3} onOverflow={onOverflow}>
+    <DesignPreview document={doc} maxScale={3} onOverflow={onOverflow} animation={animation} onPlayer={onPlayer}>
       <div
         ref={overlay}
         role="presentation"

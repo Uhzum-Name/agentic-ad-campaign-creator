@@ -2,21 +2,24 @@
 
 import type { DesignDocument } from "@adengine/core/design";
 import type { VariationChange } from "@adengine/core/variations";
-import { type LayerOverrides, ORDER_KEY, applyOverrides, changedDimensions, compileChanges, diffDocuments, getLayer, listLayers, summarizeDesign } from "@adengine/design";
+import { type AnimationPlayer, type CompiledAnimation, type LayerOverrides, ORDER_KEY, applyOverrides, compileAnimation, structuralErrors, changedDimensions, compileChanges, diffDocuments, getLayer, listLayers, summarizeDesign } from "@adengine/design";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ProjectFontsProvider, useProjectFonts } from "../../../components/ProjectFonts";
 import { dimensionLabel } from "../../../components/VariationCard";
 import { EditorCanvas } from "../../../components/editor/EditorCanvas";
+import { AnimationPanel, EMPTY } from "../../../components/editor/AnimationPanel";
 import { LayerPanel } from "../../../components/editor/LayerPanel";
 import { type ImageChoice, PropertiesPanel } from "../../../components/editor/PropertiesPanel";
 import { useEditorHistory } from "../../../components/editor/useEditorHistory";
 import { Button, EmptyState, ErrorNote, Skeleton, StatusBadge, TopBar, inputClass } from "../../../components/ui";
-import { ApiError, type Project, type ProjectImage, type Variation, api, timeAgo, useResource } from "../../../lib/api";
+import { type AnimationRecord, ApiError, type Project, type ProjectImage, type Variation, api, timeAgo, useResource } from "../../../lib/api";
+import type { AnimationSpec } from "@adengine/core/animation";
 
 interface EditData {
   variation: Variation & { revision: number; campaignId: string };
+  animation: AnimationRecord | null;
   design: { id: string; name: string; width: number; height: number; projectId: string; document: DesignDocument } | null;
   direction: { id: string; name: string };
   campaign: { id: string; name: string; projectId: string };
@@ -61,7 +64,7 @@ export default function VariationEditorPage() {
   );
 }
 
-type Panel = "element" | "history" | "ask";
+type Panel = "element" | "animation" | "history" | "ask";
 
 function Editor({ data, projectName, reload }: { data: EditData; projectName?: string; reload: () => Promise<void> }) {
   const design = data.design!;
@@ -78,6 +81,12 @@ function Editor({ data, projectName, reload }: { data: EditData; projectName?: s
   const [saving, setSaving] = useState(false);
   const [overflow, setOverflow] = useState<string[]>([]);
   const dirty = JSON.stringify(working) !== JSON.stringify(savedOverrides);
+  const [animDraft, setAnimDraft] = useState<AnimationSpec>(data.animation?.spec ?? EMPTY);
+  const [player, setPlayer] = useState<AnimationPlayer | null>(null);
+  const onPlayer = useCallback((p: AnimationPlayer | null) => setPlayer(p), []);
+  // A newly saved or removed animation becomes the draft's starting point.
+  const animKey = data.animation ? `${data.animation.id}:${data.animation.revision}` : "none";
+  useEffect(() => setAnimDraft(data.animation?.spec ?? EMPTY), [animKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A new revision from the server (after saving or restoring) becomes the clean starting point.
   useEffect(() => {
@@ -93,6 +102,12 @@ function Editor({ data, projectName, reload }: { data: EditData; projectName?: s
   const layers = useMemo(() => listLayers(doc), [doc]);
 
   const changedIds = useMemo(() => new Set(Object.keys(working).filter((k) => k !== ORDER_KEY)), [working]);
+  const { compiledAnimation, animationError } = useMemo((): { compiledAnimation: CompiledAnimation | null; animationError?: string } => {
+    if (animDraft.clips.length === 0) return { compiledAnimation: null };
+    const problems = structuralErrors(animDraft);
+    if (problems.length) return { compiledAnimation: null, animationError: problems.join(" ") };
+    return { compiledAnimation: compileAnimation(doc, animDraft) };
+  }, [doc, animDraft]);
   const info = layers.find((l) => l.id === selected);
   const layer = selected ? getLayer(doc, selected) : undefined;
 
@@ -285,6 +300,8 @@ function Editor({ data, projectName, reload }: { data: EditData; projectName?: s
               selected={selected}
               onSelect={setSelected}
               onOverflow={setOverflow}
+              animation={panel === "animation" ? compiledAnimation : null}
+              onPlayer={onPlayer}
               onMove={(lid, dx, dy) => {
                 const l = getLayer(doc, lid);
                 if (l) apply([{ op: "set_geometry", target: { layerId: lid }, x: l.x + dx, y: l.y + dy }]);
@@ -306,10 +323,11 @@ function Editor({ data, projectName, reload }: { data: EditData; projectName?: s
         </main>
 
         <aside aria-label="Edit panel" className="flex w-64 shrink-0 lg:w-80 flex-col border-l border-zinc-200 bg-white">
-          <div role="tablist" className="flex shrink-0 border-b border-zinc-200 px-2">
+          <div role="tablist" className="flex shrink-0 overflow-x-auto border-b border-zinc-200 px-2">
             {(
               [
                 ["element", "Element"],
+                ["animation", "Animation"],
                 ["history", `History (${data.revisions.length})`],
                 ["ask", "Ask agent"],
               ] as const
@@ -320,7 +338,7 @@ function Editor({ data, projectName, reload }: { data: EditData; projectName?: s
                 type="button"
                 aria-selected={panel === p}
                 onClick={() => setPanel(p)}
-                className={`-mb-px whitespace-nowrap border-b-2 px-2 py-2.5 text-sm font-medium lg:px-3 ${panel === p ? "border-accent text-zinc-900" : "border-transparent text-zinc-500 hover:text-zinc-800"}`}
+                className={`-mb-px whitespace-nowrap border-b-2 px-1.5 py-2.5 text-xs font-medium lg:px-2 lg:text-sm ${panel === p ? "border-accent text-zinc-900" : "border-transparent text-zinc-500 hover:text-zinc-800"}`}
               >
                 {label}
               </button>
@@ -345,6 +363,21 @@ function Editor({ data, projectName, reload }: { data: EditData; projectName?: s
                   <p className="text-xs text-zinc-500">Edits are checked by the same rules as the agent's. Save to keep them; every save becomes a version you can return to.</p>
                 </div>
               ))}
+            {panel === "animation" && (
+              <AnimationPanel
+                variationId={v.id}
+                projectId={data.campaign.projectId}
+                record={data.animation}
+                draft={animDraft}
+                setDraft={setAnimDraft}
+                compiled={compiledAnimation}
+                compileError={animationError}
+                player={player}
+                layers={layers}
+                selected={selected}
+                onSaved={reload}
+              />
+            )}
             {panel === "history" && <History revisions={data.revisions} current={savedRevision} onRestore={restore} />}
             {panel === "ask" && <AskAgent campaignId={data.campaign.id} variationId={v.id} variationName={v.name} />}
           </div>

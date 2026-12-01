@@ -42,3 +42,4 @@ export * from "./images.ts";
 export * from "./variations.ts";
 export * from "./editing.ts";
 export * from "./cleanup.ts";
+export * from "./animation.ts";

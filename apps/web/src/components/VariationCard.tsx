@@ -1,10 +1,10 @@
 "use client";
 
 import { DIMENSION_LABELS, type ChangeDimension } from "@adengine/core/variations";
-import { applyOverrides } from "@adengine/design";
+import { type AnimationPlayer, applyOverrides, compileAnimation } from "@adengine/design";
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
-import { type Variation, type Workspace, api } from "../lib/api";
+import { type AnimationRecord, type Variation, type Workspace, api } from "../lib/api";
 import { DesignPreview } from "./DesignPreview";
 import { Button, StatusBadge } from "./ui";
 
@@ -13,6 +13,7 @@ export const dimensionLabel = (d: string) => DIMENSION_LABELS[d as ChangeDimensi
 export function VariationCard({
   variation,
   design,
+  animation,
   parentName,
   compact,
   selected,
@@ -21,6 +22,7 @@ export function VariationCard({
 }: {
   variation: Variation;
   design?: Workspace["designs"][string];
+  animation?: AnimationRecord;
   parentName?: string;
   compact: boolean;
   selected: boolean;
@@ -47,7 +49,7 @@ export function VariationCard({
       </label>
       {design ? (
         <Link href={`/variations/${variation.id}`} aria-label={`Edit ${variation.name}`} className="block">
-          <PreviewSurface variation={variation} design={design} onOverflow={setOverflow} />
+          <PreviewSurface variation={variation} design={design} animation={animation} onOverflow={setOverflow} />
         </Link>
       ) : (
         <PreviewSurface variation={variation} design={design} onOverflow={setOverflow} />
@@ -116,9 +118,29 @@ export function VariationCard({
  * overrides applied, drawn by the engine's renderer at the design's own size.
  * Other sizes are produced by resizing (a later step).
  */
-function PreviewSurface({ variation, design, onOverflow }: { variation: Variation; design?: Workspace["designs"][string]; onOverflow: (names: string[]) => void }) {
+function PreviewSurface({
+  variation,
+  design,
+  animation,
+  onOverflow,
+}: {
+  variation: Variation;
+  design?: Workspace["designs"][string];
+  animation?: AnimationRecord;
+  onOverflow: (names: string[]) => void;
+}) {
   const base = "flex aspect-[6/5] items-center justify-center border-b border-zinc-100 px-3 text-center text-xs";
   const doc = useMemo(() => (design ? applyOverrides(design.document, variation.overrides) : undefined), [design, variation.overrides]);
+  const compiled = useMemo(() => {
+    if (!doc || !animation) return null;
+    try {
+      return compileAnimation(doc, animation.spec);
+    } catch {
+      return null;
+    }
+  }, [doc, animation]);
+  const [player, setPlayer] = useState<AnimationPlayer | null>(null);
+  const onPlayer = useCallback((p: AnimationPlayer | null) => setPlayer(p), []);
   const report = useCallback((names: string[]) => onOverflow(names), [onOverflow]);
   if (variation.status === "generating") {
     return (
@@ -129,9 +151,21 @@ function PreviewSurface({ variation, design, onOverflow }: { variation: Variatio
   }
   if (variation.status === "failed") return <div className={`${base} bg-rose-50 font-medium text-rose-700`}>Generation failed</div>;
   if (doc) {
+    // Animated ads play while hovered or focused, and rest on their final frame otherwise.
     return (
-      <div className="preview-empty aspect-[6/5] border-b border-zinc-100 p-2">
-        <DesignPreview document={doc} onOverflow={report} />
+      <div
+        className="preview-empty relative aspect-[6/5] border-b border-zinc-100 p-2"
+        onMouseEnter={() => player?.play()}
+        onMouseLeave={() => player?.seek(player.totalDuration)}
+        onFocus={() => player?.play()}
+        onBlur={() => player?.seek(player.totalDuration)}
+      >
+        <DesignPreview document={doc} onOverflow={report} animation={compiled} onPlayer={onPlayer} />
+        {compiled && (
+          <span className="pointer-events-none absolute bottom-1.5 right-1.5 rounded bg-zinc-900/75 px-1.5 py-0.5 text-[10px] font-medium text-white">
+            ▶ {(compiled.totalDuration / 1000).toFixed(1)}s
+          </span>
+        )}
       </div>
     );
   }

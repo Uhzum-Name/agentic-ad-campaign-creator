@@ -1,6 +1,7 @@
 "use client";
 
 import type { CampaignStatus, DirectionStatus, FormatStatus, MessageKind, MessageRole, VariationStatus } from "@adengine/core/entities";
+import type { AnimationSpec } from "@adengine/core/animation";
 import type { DesignDocument } from "@adengine/core/design";
 import type { BriefAnalysis, ClarifyingQuestion, CreativePlan, PlanEstimate, PlanStatus } from "@adengine/core/planning";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -59,6 +60,7 @@ export interface Variation {
   sourceDesignId: string | null;
   overrides: Record<string, Record<string, unknown>>;
   parentVariationId: string | null;
+  animationSpecId: string | null;
   dimensions: string[] | null;
   warnings: string[] | null;
   rationale: { summary?: string; outOfPlanReason?: string; outOfPlan?: string[] } | null;
@@ -172,8 +174,15 @@ export interface Job {
   output: unknown;
   error: { code: string; message: string } | null;
 }
+export interface AnimationRecord {
+  id: string;
+  name: string;
+  spec: AnimationSpec;
+  revision: number;
+}
 export interface Workspace {
   campaign: Campaign;
+  animations: Record<string, AnimationRecord>;
   designs: Record<string, Pick<Design, "id" | "name" | "width" | "height" | "document">>;
   brief: Brief | null;
   latestPlan: Plan | null;

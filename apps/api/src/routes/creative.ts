@@ -6,7 +6,7 @@ import {
   UpdateDirectionInput,
   UpdateVariationInput,
 } from "@adengine/core";
-import { type Db, agentMessages, creativeDirections, creativePlans, designDocuments, variationFormats, variations } from "@adengine/db";
+import { type Db, agentMessages, animationSpecs, creativeDirections, creativePlans, designDocuments, variationFormats, variations } from "@adengine/db";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { type AppDeps, parse } from "../app.ts";
@@ -55,10 +55,16 @@ export function creativeRoutes(app: FastifyInstance, { db }: AppDeps): void {
           .where(inArray(designDocuments.id, designIds))
       : [];
 
+    const animationIds = [...new Set(allVariations.map((v) => v.animationSpecId).filter((id): id is string => Boolean(id)))];
+    const animations = animationIds.length
+      ? await db.select({ id: animationSpecs.id, name: animationSpecs.name, spec: animationSpecs.spec, revision: animationSpecs.revision }).from(animationSpecs).where(inArray(animationSpecs.id, animationIds))
+      : [];
     return {
       data: {
         campaign,
         brief,
+        /** Animations used by the variations, keyed by id. */
+        animations: Object.fromEntries(animations.map((a) => [a.id, a])),
         /** The newest plan version, whatever its status. */
         latestPlan: latestPlan ?? null,
         /** Source designs referenced by the variations and the latest plan, keyed by id. */

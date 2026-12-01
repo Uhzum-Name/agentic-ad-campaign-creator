@@ -9,6 +9,7 @@ import {
   type JobStatus,
   type MessageKind,
   type MessageRole,
+  type AnimationSpec,
   type BriefAnalysis,
   type ClarifyingQuestion,
   type CreativePlan,
@@ -166,12 +167,17 @@ export const variationFormats = pgTable(
   (t) => [uniqueIndex("variation_formats_size_idx").on(t.variationId, t.width, t.height)],
 );
 
-/** A reusable, structured animation. The spec shape is defined in milestone 7. */
+/**
+ * A reusable animation (see packages/core/src/animation.ts). Variations point
+ * to one with animation_spec_id; editing it changes every variation using it.
+ */
 export const animationSpecs = pgTable("animation_specs", {
   id: text("id").primaryKey().$defaultFn(() => newId("animationSpec")),
   projectId: text("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
-  spec: jsonb("spec").$type<Record<string, unknown>>().notNull(),
+  spec: jsonb("spec").$type<AnimationSpec>().notNull(),
+  /** Increments on every change; updates must name the revision they started from. */
+  revision: integer("revision").notNull().default(1),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

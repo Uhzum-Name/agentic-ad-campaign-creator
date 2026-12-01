@@ -1,4 +1,4 @@
-import { AskQuestionsInput, BriefAnalysis, CreativePlan, EditVariationInput, GenerateDirectionsInput, GenerateVariationsInput, SEMANTIC_ROLES } from "@adengine/core";
+import { AnimationInput, AskQuestionsInput, BriefAnalysis, CreativePlan, EditVariationInput, GenerateDirectionsInput, GenerateVariationsInput, SEMANTIC_ROLES } from "@adengine/core";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
@@ -26,6 +26,7 @@ How to work on a campaign:
 6. Only call approve_creative_plan yourself if the person explicitly told you to approve on their behalf, and quote their words.
 7. After approval, produce variations per direction with generate_variations. Each variation is a list of changes to the direction's source design: set_text, set_text_style, replace_image, set_fill, set_geometry, set_visibility. Target layers by role (headline, cta, ...) or layerId from the context. Change only what the direction's varyElements allow; the engine refuses other changes unless you give outOfPlanReason. Keep copy within each text layer's approxMaxChars. Make variations genuinely different from each other: check list_variations first and avoid repeating headlines. A batch is all-or-nothing: if any variation is invalid nothing is saved, and the error lists each problem by variation number.
 8. The person may edit variations themselves in the editor; get_pending_input reports those as type "edit". When they ask you to change one ad, use edit_creative_element rather than generating a new variation. Messages about a specific ad carry its variationId.
+9. Animate with animate_elements: translate the person's instruction into clips (effect, target, start or after, duration, easing). One animation can be applied to many variations; it targets layers by role so it works across them. Check the returned timeline and warnings: you cannot watch the animation, so read the timeline back against the instruction. Keep ads within 30 seconds and 3 plays. To change timing later use update_animation, which changes every variation using that animation.
 Use post_update to tell the person what you are doing or to answer them; keep updates short. Long-running work returns a job; check it with get_job_status.
 Errors come back with a code (validation_error, not_found, conflict, unauthorized, rate_limited, upstream_error) and a message saying what to fix.`;
 
@@ -246,6 +247,50 @@ export function createMcpServer(call: ApiCaller): McpServer {
       inputSchema: { variationId: id("Variation", "var"), changes: EditVariationInput.shape.changes, note: EditVariationInput.shape.note, baseRevision: EditVariationInput.shape.baseRevision },
     },
     ({ variationId, ...body }) => call("POST", `/variations/${variationId}/edits?by=agent`, body),
+  );
+  tool(
+    "animate_elements",
+    {
+      title: "Animate",
+      description:
+        "Creates an animation from clips and applies it to one or more variations. Each clip: {id, target: {role}|{layerId}, effect, start (ms) or after: {clip, gap}, duration (ms), easing}. Effects: fade_in, fade_out, slide_in {from: left|right|top|bottom, distance?, fade?}, slide_out {to, ...}, scale_in {from?}, scale_out {to?}, pop, pulse {amount?}, rotate {degrees}, move {from?: {x,y}, to: {x,y}} (offsets in px from the layer's resting place; negative y is up), keyframes {frames: [{at 0..1, opacity?, x?, y?, scale?, rotate?}]}. Easing: linear, ease, ease-in, ease-out, ease-in-out, back-out, back-in, bounce-out or cubic-bezier(...). For several targets in sequence use targets: [...] with stagger (ms). Whole animation: plays (default 1), holdBetweenPlays (ms). Elements are invisible/offset before their clip starts and rest at their designed state after. Returns, per variation, the resolved timeline in words and warnings (e.g. a target the variation lacks).",
+      inputSchema: { variationIds: z.array(z.string()).min(1).max(500), name: z.string().max(200).optional(), animation: AnimationInput },
+    },
+    (a) => call("POST", "/variations/animate?by=agent", { variationIds: a.variationIds, name: a.name, animation: a.animation }),
+  );
+  tool(
+    "update_animation",
+    {
+      title: "Update animation",
+      description: "Replaces an animation's clips (send the complete list). Every variation using it changes; the result shows how it now plays on each. Pass baseRevision from get_animation to avoid overwriting a change made meanwhile.",
+      inputSchema: { animationId: id("Animation", "anm"), animation: AnimationInput, name: z.string().max(200).optional(), baseRevision: z.number().int().min(1).optional() },
+    },
+    ({ animationId, ...body }) => call("PUT", `/animations/${animationId}?by=agent`, body),
+  );
+  tool(
+    "apply_animation",
+    { title: "Apply animation", description: "Applies an existing animation to more variations (replacing what they had).", inputSchema: { animationId: id("Animation", "anm"), variationIds: z.array(z.string()).min(1).max(500) } },
+    (a) => call("POST", `/animations/${a.animationId}/apply?by=agent`, { variationIds: a.variationIds }),
+  );
+  tool(
+    "get_animation",
+    { title: "Get animation", description: "An animation's clips, revision and settings, as stored.", inputSchema: { animationId: id("Animation", "anm") }, annotations: readOnly },
+    (a) => call("GET", `/animations/${a.animationId}`),
+  );
+  tool(
+    "remove_animation",
+    { title: "Remove animation", description: "Makes variations static again. The animation itself is kept for reuse.", inputSchema: { variationIds: z.array(z.string()).min(1).max(500) } },
+    (a) => call("POST", "/variations/animation/remove", { variationIds: a.variationIds }),
+  );
+  tool(
+    "preview_creative",
+    {
+      title: "Preview creative",
+      description: "How a variation plays: its animation's resolved timeline in words (start–end, element, effect, easing), total length, and warnings. Use it to check an animation matches the instruction.",
+      inputSchema: { variationId: id("Variation", "var") },
+      annotations: readOnly,
+    },
+    (a) => call("GET", `/variations/${a.variationId}/animation-preview`),
   );
   tool(
     "compare_variations",

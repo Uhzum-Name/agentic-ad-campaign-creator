@@ -9,6 +9,7 @@ import { campaignRoutes } from "./routes/campaigns.ts";
 import { designRoutes } from "./routes/designs.ts";
 import { planningRoutes } from "./routes/planning.ts";
 import { variationRoutes } from "./routes/variations.ts";
+import { animationRoutes } from "./routes/animations.ts";
 import { creativeRoutes } from "./routes/creative.ts";
 import { jobRoutes } from "./routes/jobs.ts";
 import { registerMcpRoute } from "./mcp.ts";
@@ -84,6 +85,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       designRoutes(v1, deps);
       planningRoutes(v1, deps);
       variationRoutes(v1, deps);
+      animationRoutes(v1, deps);
       jobRoutes(v1, deps);
     },
     { prefix: "/v1" },

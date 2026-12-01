@@ -1,7 +1,7 @@
 "use client";
 
 import type { DesignDocument } from "@adengine/core/design";
-import { fontStylesheetUrls, renderDocument } from "@adengine/design";
+import { type AnimationPlayer, type CompiledAnimation, createAnimationPlayer, fontStylesheetUrls, renderDocument } from "@adengine/design";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { assetUrl } from "../lib/api";
 import { useProjectFonts } from "./ProjectFonts";
@@ -32,6 +32,8 @@ export function DesignPreview({
   className = "",
   children,
   onOverflow,
+  animation,
+  onPlayer,
 }: {
   document: DesignDocument;
   maxScale?: number;
@@ -40,6 +42,10 @@ export function DesignPreview({
   children?: ReactNode;
   /** Called with the names of text layers whose text does not fit their box. */
   onOverflow?: (layerNames: string[]) => void;
+  /** An animation to attach; the preview rests on its final frame until played. */
+  animation?: CompiledAnimation | null;
+  /** Receives the player once it is attached (and null when it is removed). */
+  onPlayer?: (player: AnimationPlayer | null) => void;
 }) {
   useFonts(doc);
   const frame = useRef<HTMLDivElement>(null);
@@ -57,6 +63,21 @@ export function DesignPreview({
     walk(doc.layers);
     return m;
   }, [doc]);
+
+  // A fresh player whenever the drawing or the animation changes (the drawing replaces the elements it animates).
+  useEffect(() => {
+    const root = content.current?.querySelector("[data-ad-root]");
+    if (!root || !animation || animation.tracks.length === 0 || scale === null) {
+      onPlayer?.(null);
+      return;
+    }
+    const player = createAnimationPlayer(root, animation);
+    onPlayer?.(player);
+    return () => {
+      player.destroy();
+      onPlayer?.(null);
+    };
+  }, [html, animation, scale, onPlayer]);
 
   // Measures real text against its box once fonts have loaded: the browser is the only reliable judge of fit.
   useEffect(() => {
